@@ -23,6 +23,9 @@ What lives here is only what has to be one object per process:
 * :func:`~primegraph_core.integers.whole_int` and
   :func:`~primegraph_core.integers.whole_int_text` — the converters an emitted
   integer slot names, shared so every slot names the same function object.
+* :data:`~primegraph_core.unhandled.unhandled_errors` — the one channel an
+  error nobody received is reported to; a copy per package would split one
+  environment's unhandled errors across as many channels as it has packages.
 
 Everything else the compiler emits — the expression helpers, the HTTP and
 Firebase transport, ``validate_schema``, ``fetch``, ``parse_response`` — stays
@@ -44,6 +47,7 @@ from primegraph_core.errors import (
 from primegraph_core.files import File
 from primegraph_core.http import HttpResponse
 from primegraph_core.integers import whole_int, whole_int_text
+from primegraph_core.unhandled import UnhandledError, UnhandledErrorListener, unhandled_errors
 
 __all__ = [
     "DSL_ERROR_MESSAGES",
@@ -52,11 +56,14 @@ __all__ = [
     "DslErrorView",
     "File",
     "HttpResponse",
+    "UnhandledError",
+    "UnhandledErrorListener",
     "coerce_error",
     "default_error_message",
     "error_matches",
     "error_view",
     "transport_error_code",
+    "unhandled_errors",
     "whole_int",
     "whole_int_text",
 ]
