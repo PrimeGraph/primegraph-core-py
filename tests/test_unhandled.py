@@ -22,6 +22,7 @@ def subscriptions() -> Iterator[list[Callable[[], None]]]:
     yield handles
     for unsubscribe in handles:
         unsubscribe()
+    unhandled_errors.configure(keep=1, print=True)
     unhandled_errors.clear()
 
 
@@ -250,3 +251,114 @@ def test_notifies_every_listener_once_per_report_under_concurrent_reports(
 
     assert calls[0] == threads_count * per_thread
     assert unhandled_errors.last() is not None
+
+
+def report_steps(*steps: str) -> None:
+    for step in steps:
+        unhandled_errors.report(DslError("aborted", step), "A", step)
+
+
+def kept_steps() -> list[str]:
+    return [record.step for record in unhandled_errors.records()]
+
+
+def test_keeps_one_record_and_prints_by_default(capsys: pytest.CaptureFixture[str]) -> None:
+    report_steps("one", "two")
+
+    assert kept_steps() == ["two"]
+    assert len(stderr_lines(capsys)) == 2
+
+
+def test_keeps_the_last_n_records_oldest_first_under_a_limit() -> None:
+    unhandled_errors.configure(keep=2)
+
+    report_steps("one", "two", "three")
+
+    assert kept_steps() == ["two", "three"]
+    record = unhandled_errors.last()
+    assert record is not None
+    assert record.step == "three"
+
+
+def test_keeps_every_record_under_all_and_clear_drops_them_all() -> None:
+    unhandled_errors.configure(keep="all")
+
+    report_steps("s0", "s1", "s2", "s3", "s4")
+
+    assert len(unhandled_errors.records()) == 5
+    unhandled_errors.clear()
+    assert unhandled_errors.records() == ()
+    assert unhandled_errors.last() is None
+
+
+def test_trims_the_oldest_records_at_once_when_the_limit_is_lowered() -> None:
+    unhandled_errors.configure(keep="all")
+    report_steps("one", "two", "three")
+
+    unhandled_errors.configure(keep=1)
+
+    assert kept_steps() == ["three"]
+
+
+def test_hands_out_the_kept_records_as_an_immutable_copy() -> None:
+    report_steps("one")
+
+    kept = unhandled_errors.records()
+    unhandled_errors.clear()
+
+    assert isinstance(kept, tuple)
+    assert len(kept) == 1
+
+
+def test_with_print_off_writes_nothing_but_still_records_and_notifies(
+    subscriptions: list[Callable[[], None]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unhandled_errors.configure(print=False)
+    seen: list[str] = []
+    subscriptions.append(unhandled_errors.subscribe(lambda record: seen.append(record.step)))
+
+    report_steps("one")
+
+    assert stderr_lines(capsys) == []
+    assert kept_steps() == ["one"]
+    assert seen == ["one"]
+
+
+def test_with_print_off_still_prints_a_failing_listener(
+    subscriptions: list[Callable[[], None]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unhandled_errors.configure(print=False)
+
+    def broken(record: UnhandledError) -> None:
+        raise RuntimeError("listener broke")
+
+    subscriptions.append(unhandled_errors.subscribe(broken))
+
+    report_steps("one")
+
+    assert stderr_lines(capsys) == ["[primegraph] unhandled error listener failed: listener broke"]
+
+
+def test_changes_one_setting_without_touching_the_other(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unhandled_errors.configure(keep=3)
+    unhandled_errors.configure(print=False)
+    unhandled_errors.configure(keep=2)
+
+    report_steps("one", "two", "three")
+
+    assert stderr_lines(capsys) == []
+    assert kept_steps() == ["two", "three"]
+
+
+@pytest.mark.parametrize("keep", [0, -1, True])
+def test_rejects_a_limit_that_is_not_a_positive_whole_number(keep: int) -> None:
+    with pytest.raises(ValueError):
+        unhandled_errors.configure(keep=keep)
+
+    report_steps("one", "two")
+
+    assert kept_steps() == ["two"]

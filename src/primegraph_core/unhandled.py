@@ -2,9 +2,9 @@
 
 It lives in the core because the core is the one distribution an environment
 installs once: a channel declared per package would split a graph's unhandled
-errors across as many channels as it has packages. It only keeps the last
-record, prints it and notifies the listeners; what happens next is the graph's
-business. Nothing is installed on import — the channel receives only what
+errors across as many channels as it has packages. It only keeps records,
+prints them and notifies the listeners (by default it keeps one and prints);
+what happens next is the graph's business. Nothing is installed on import — the channel receives only what
 PrimeGraph code reports to it.
 """
 
@@ -15,7 +15,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import TypeAdapter
 
@@ -48,12 +48,19 @@ def _payload_json(payload: Any) -> str:
         return "null"
 
 
+def _is_limit(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
 class _UnhandledErrors:
-    __slots__ = ("_last", "_listeners", "_lock", "_next_token")
+    __slots__ = ("_keep", "_listeners", "_lock", "_next_token", "_print", "_records")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._last: UnhandledError | None = None
+        # Oldest first.
+        self._records: list[UnhandledError] = []
+        self._keep: int | Literal["all"] = 1
+        self._print = True
         self._next_token = 0
         # A fresh token per subscription, so the same listener subscribed twice
         # is two subscriptions and each handle removes only its own.
@@ -70,12 +77,15 @@ class _UnhandledErrors:
             time=datetime.now(timezone.utc),
         )
         with self._lock:
-            self._last = record
+            self._records.append(record)
+            self._trim()
+            printing = self._print
             snapshot = list(self._listeners.values())
-        print(
-            f"{_PREFIX} unhandled {code} at {place} ({step}): {_payload_json(payload)}",
-            file=sys.stderr,
-        )
+        if printing:
+            print(
+                f"{_PREFIX} unhandled {code} at {place} ({step}): {_payload_json(payload)}",
+                file=sys.stderr,
+            )
         # Outside the lock, so a listener may report, subscribe or block without
         # holding up another thread. A listener failure is printed rather than
         # reported, so a listener that keeps failing cannot feed the channel its
@@ -88,7 +98,33 @@ class _UnhandledErrors:
 
     def last(self) -> UnhandledError | None:
         with self._lock:
-            return self._last
+            return self._records[-1] if self._records else None
+
+    def records(self) -> tuple[UnhandledError, ...]:
+        """The kept records, oldest first."""
+        with self._lock:
+            return tuple(self._records)
+
+    def configure(
+        self,
+        *,
+        keep: int | Literal["all"] | None = None,
+        print: bool | None = None,
+    ) -> None:
+        """Changes the settings passed; a setting left out stays as it is."""
+        if keep is not None and keep != "all" and not _is_limit(keep):
+            raise ValueError(f"keep must be a positive whole number or 'all', got {keep!r}")
+        with self._lock:
+            if keep is not None:
+                self._keep = keep
+                self._trim()
+            if print is not None:
+                self._print = print
+
+    def _trim(self) -> None:
+        # Called with the lock held.
+        if isinstance(self._keep, int) and len(self._records) > self._keep:
+            del self._records[: len(self._records) - self._keep]
 
     def subscribe(self, listener: UnhandledErrorListener) -> Callable[[], None]:
         """Returns the call that removes this one subscription; calling it again
@@ -106,7 +142,7 @@ class _UnhandledErrors:
 
     def clear(self) -> None:
         with self._lock:
-            self._last = None
+            self._records.clear()
 
 
 unhandled_errors = _UnhandledErrors()
