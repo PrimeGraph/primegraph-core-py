@@ -24,6 +24,7 @@ EXPECTED = [
     "default_error_message",
     "error_matches",
     "error_view",
+    "instant_text",
     "transport_error_code",
     "unhandled_errors",
     "whole_int",
@@ -52,12 +53,14 @@ def test_the_submodules_expose_the_same_objects_as_the_package() -> None:
     errors = importlib.import_module("primegraph_core.errors")
     files = importlib.import_module("primegraph_core.files")
     http = importlib.import_module("primegraph_core.http")
+    instants = importlib.import_module("primegraph_core.instants")
     integers = importlib.import_module("primegraph_core.integers")
     unhandled = importlib.import_module("primegraph_core.unhandled")
 
     assert errors.DslError is primegraph_core.DslError
     assert files.File is primegraph_core.File
     assert http.HttpResponse is primegraph_core.HttpResponse
+    assert instants.instant_text is primegraph_core.instant_text
     assert integers.whole_int is primegraph_core.whole_int
     assert unhandled.unhandled_errors is primegraph_core.unhandled_errors
     assert integers.whole_int_text is primegraph_core.whole_int_text

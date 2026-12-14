@@ -37,6 +37,7 @@ generated packages.
 | `unhandled_errors`, `UnhandledError`, `UnhandledErrorListener` | The one channel for an error nobody received — `report(error, place, step)`, `last()`, `records()` (oldest first), `configure(keep=..., print=...)` with `keep` a positive `int` or `"all"` (default: keep 1, print), `subscribe(listener)` (returns the unsubscribe), `clear()`. A channel declared per package would split one environment's unhandled errors across as many channels as it has packages. |
 | `HttpResponse` | Not by identity: it is pure declaration. Every generated package that emits an HTTP step repeated the same three members and none of them ever differed. The `fetch` that fills it stays generated. |
 | `whole_int`, `whole_int_text` | The converters an emitted integer slot names in `Annotated[StrictInt, BeforeValidator(runtime.whole_int)]` (JSON values) or `BeforeValidator(runtime.whole_int_text)` (parameter text). OpenAPI defines `integer` by value, so `1.0` and `1e2` are the integers 1 and 100 and `1.5` is none. One module-level function instead of a lambda per slot keeps an emitted validator one cacheable object. |
+| `instant_text` | The serializer an emitted `date-time` slot names in `Annotated[datetime, PlainSerializer(runtime.instant_text, return_type=str, when_used="json")]`: the model keeps the `datetime`, and only a JSON dump writes it as the canonical text every target writes, UTC with milliseconds and `Z` (`2024-01-02T03:04:05.000Z`). |
 | `transport_error_code`, `TRANSPORT_ERROR_CODES` | The SDK status → DSL code mapping the coercion consults. Both SDK imports are guarded, so this adds no dependency on `firebase-admin` or `google-api-core`. |
 
 `validate_schema`, `fetch` and `parse_response` *raise* `DslError` but nothing tests their identity, so
@@ -77,6 +78,7 @@ src/primegraph_core/errors.py     DslError, DslErrorView and the coercion cluste
 src/primegraph_core/files.py      File
 src/primegraph_core/http.py       HttpResponse
 src/primegraph_core/integers.py   whole_int, whole_int_text
+src/primegraph_core/instants.py   instant_text
 src/primegraph_core/runtime.py    the same surface under the `runtime` qualifier
 src/primegraph_core/py.typed      PEP 561 marker
 tests/                            pytest suite

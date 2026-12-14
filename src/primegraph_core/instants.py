@@ -1,0 +1,30 @@
+"""The wire text of a ``date-time`` slot.
+
+An emitted model holds a ``date-time`` as a ``datetime`` and renders it to text
+only when it is written as JSON, in the one canonical form every PrimeGraph
+target writes: UTC, millisecond precision, a literal ``Z``
+(``2024-01-02T03:04:05.000Z``). The slot is annotated::
+
+    Annotated[datetime, PlainSerializer(instant_text, return_type=str, when_used="json")]
+
+so ``model_dump()`` keeps the ``datetime`` and ``model_dump(mode="json")`` writes
+the text. It is a module-level function rather than a lambda written at each
+slot, so every slot names the same function object.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+__all__ = ["instant_text"]
+
+
+def instant_text(value: datetime) -> str:
+    """The canonical wire text of an instant: UTC, milliseconds, ``Z``.
+
+    Sub-millisecond digits are truncated, not rounded, so the text never names
+    a later instant than the one held.
+    """
+    moment = value.astimezone(timezone.utc)
+    milliseconds = "{:03d}".format(moment.microsecond // 1000)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + milliseconds + "Z"
