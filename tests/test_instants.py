@@ -27,6 +27,8 @@ class Stamped(BaseModel):
         (datetime(2024, 1, 2, 3, 4, 5, 123000, tzinfo=timezone.utc), "2024-01-02T03:04:05.123Z"),
         (datetime(2024, 1, 2, 3, 4, 5, 123999, tzinfo=timezone.utc), "2024-01-02T03:04:05.123Z"),
         (datetime(1970, 1, 1, tzinfo=timezone.utc), "1970-01-01T00:00:00.000Z"),
+        (datetime(7, 3, 4, 5, 6, 7, 8000, tzinfo=timezone.utc), "0007-03-04T05:06:07.008Z"),
+        (datetime(999, 12, 31, 23, 59, 59, tzinfo=timezone.utc), "0999-12-31T23:59:59.000Z"),
         (
             datetime(2024, 1, 2, 5, 4, 5, tzinfo=timezone(timedelta(hours=2))),
             "2024-01-02T03:04:05.000Z",

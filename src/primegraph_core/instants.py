@@ -26,5 +26,10 @@ def instant_text(value: datetime) -> str:
     a later instant than the one held.
     """
     moment = value.astimezone(timezone.utc)
-    milliseconds = "{:03d}".format(moment.microsecond // 1000)
-    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + milliseconds + "Z"
+    # Spelled field by field: ``strftime("%Y")`` leaves a year below 1000
+    # unpadded on some platforms, where every other target writes four digits.
+    return (
+        f"{moment.year:04d}-{moment.month:02d}-{moment.day:02d}"
+        f"T{moment.hour:02d}:{moment.minute:02d}:{moment.second:02d}"
+        f".{moment.microsecond // 1000:03d}Z"
+    )
